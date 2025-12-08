@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucida Downloader - Node.js</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input[type="text"], input[type="url"], select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus, input[type="url"]:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            margin-right: 8px;
+            width: 16px;
+            height: 16px;
+        }
+
+        .checkbox-item label {
+            margin-bottom: 0;
+            font-weight: normal;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .progress-container {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e1e5e9;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .status-message {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .downloads-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .download-item {
+            padding: 15px;
+            border: 1px solid #e1e5e9;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+        }
+
+        .download-item h4 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .download-item p {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .download-files {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+        .file-tag {
+            background: #667eea;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .help-text {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .back-link {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            text-decoration: none;
+            font-size: 1.2rem;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .back-link:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <a href="/" class="back-link">← Back to Search</a>
+    
+    <div class="container">
+        <header>
+            <h1>🎵 Lucida Downloader</h1>
+            <p>Node.js version - Download music from Qobuz and Tidal</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Download Form -->
+            <div class="card">
+                <h2>Download Album/Track</h2>
+                <form id="downloadForm">
+                    <div class="form-group">
+                        <label for="url">Qobuz/Tidal URL:</label>
+                        <input type="url" id="url" name="url" placeholder="https://play.qobuz.com/album/..." required>
+                        <div class="help-text">Enter a Qobuz or Tidal album/track URL</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="country">Country:</label>
+                        <select id="country" name="country">
+                            <option value="auto">Auto</option>
+                            <option value="us">United States</option>
+                            <option value="uk">United Kingdom</option>
+                            <option value="de">Germany</option>
+                            <option value="fr">France</option>
+                            <option value="ca">Canada</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Options:</label>
+                        <div class="checkbox-group">
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="forceDownload" name="forceDownload">
+                                <label for="forceDownload">Force Download</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="groupSingles" name="groupSingles">
+                                <label for="groupSingles">Group Singles</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="flattenDirectories" name="flattenDirectories">
+                                <label for="flattenDirectories">Flatten Directories</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="skipTracks" name="skipTracks">
+                                <label for="skipTracks">Skip Tracks</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="skipCover" name="skipCover">
+                                <label for="skipCover">Skip Cover</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="metadata" name="metadata" checked>
+                                <label for="metadata">Include Metadata</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="albumYear">Album Year Format:</label>
+                        <select id="albumYear" name="albumYear">
+                            <option value="">None</option>
+                            <option value="append">Album (Year)</option>
+                            <option value="prepend">(Year) Album</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn" id="downloadBtn">
+                        Start Download
+                    </button>
+                </form>
+
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <div class="progress-text" id="progressText">0%</div>
+                    <div class="status-message" id="statusMessage"></div>
+                </div>
+            </div>
+
+            <!-- Downloads List -->
+            <div class="card">
+                <h2>Downloaded Albums</h2>
+                <button class="btn" onclick="loadDownloads()" style="margin-bottom: 15px;">
+                    Refresh Downloads
+                </button>
+                <div class="downloads-list" id="downloadsList">
+                    <p style="color: #666; text-align: center;">No downloads found</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentDownloadId = null;
+        let progressInterval = null;
+
+        // Get download ID from URL and fetch the URL
+        async function initializePage() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const downloadId = urlParams.get('id');
+            
+            if (downloadId) {
+                try {
+                    // Get the download URL from status endpoint
+                    const response = await fetch(`/status/${downloadId}`);
+                    const data = await response.json();
+                    
+                    if (data.url) {
+                        document.getElementById('url').value = data.url;
+                        // Make the URL field readonly since it's pre-filled
+                        document.getElementById('url').setAttribute('readonly', true);
+                        
+                        // Update help text
+                        document.querySelector('.help-text').textContent = 'URL loaded from search results - configure options below';
+                    }
+                } catch (error) {
+                    console.error('Error fetching download URL:', error);
+                    // If we can't get the URL, remove readonly attribute
+                    document.getElementById('url').removeAttribute('readonly');
+                }
+            }
+        }
+
+        // Form submission
+        document.getElementById('downloadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const url = formData.get('url');
+            
+            const options = {
+                country: formData.get('country'),
+                forceDownload: formData.get('forceDownload') === 'on',
+                groupSingles: formData.get('groupSingles') === 'on',
+                flattenDirectories: formData.get('flattenDirectories') === 'on',
+                skipTracks: formData.get('skipTracks') === 'on',
+                skipCover: formData.get('skipCover') === 'on',
+                metadata: formData.get('metadata') === 'on',
+                albumYear: formData.get('albumYear') || null
+            };
+
+            try {
+                const response = await fetch('/lucidadw', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url, options })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentDownloadId = data.downloadId;
+                    showProgress();
+                    startProgressTracking();
+                } else {
+                    showError(data.error);
+                }
+            } catch (error) {
+                showError('Failed to start download: ' + error.message);
+            }
+        });
+
+        // Initialize page when DOM is loaded
+        document.addEventListener('DOMContentLoaded', initializePage);
+
+        function showProgress() {
+            const container = document.getElementById('progressContainer');
+            const btn = document.getElementById('downloadBtn');
+            
+            container.style.display = 'block';
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span>Downloading...';
+            
+            updateProgress(0, 'Starting download...');
+        }
+
+        function hideProgress() {
+            const container = document.getElementById('progressContainer');
+            const btn = document.getElementById('downloadBtn');
+            
+            container.style.display = 'none';
+            btn.disabled = false;
+            btn.innerHTML = 'Start Download';
+            
+            if (progressInterval) {
+                clearInterval(progressInterval);
+                progressInterval = null;
+            }
+        }
+
+        function updateProgress(progress, message) {
+            document.getElementById('progressFill').style.width = progress + '%';
+            document.getElementById('progressText').textContent = progress + '%';
+            
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+            statusEl.className = 'status-message status-info';
+        }
+
+        function showError(message) {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+            statusEl.className = 'status-message status-error';
+            
+            hideProgress();
+        }
+
+        function showSuccess(message) {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+            statusEl.className = 'status-message status-success';
+            
+            setTimeout(() => {
+                hideProgress();
+                loadDownloads(); // Refresh downloads list
+            }, 3000);
+        }
+
+        async function startProgressTracking() {
+            if (!currentDownloadId) return;
+
+            progressInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`/status/${currentDownloadId}`);
+                    const data = await response.json();
+                    
+                    updateProgress(data.progress, data.message);
+                    
+                    if (data.status === 'completed') {
+                        showSuccess('Download completed successfully!');
+                    } else if (data.status === 'error') {
+                        showError(data.message);
+                    }
+                } catch (error) {
+                    console.error('Error checking status:', error);
+                }
+            }, 1000);
+        }
+
+        async function loadDownloads() {
+            try {
+                const response = await fetch('/downloads');
+                const downloads = await response.json();
+                
+                const listEl = document.getElementById('downloadsList');
+                
+                if (downloads.length === 0) {
+                    listEl.innerHTML = '<p style="color: #666; text-align: center;">No downloads found</p>';
+                    return;
+                }
+                
+                let html = '';
+                downloads.forEach(artist => {
+                    html += `<div class="download-item">
+                        <h4>🎤 ${artist.name}</h4>`;
+                    
+                    artist.albums.forEach(album => {
+                        html += `<p><strong>${album.name}</strong></p>
+                        <div class="download-files">`;
+                        
+                        album.files.forEach(file => {
+                            html += `<span class="file-tag">${file}</span>`;
+                        });
+                        
+                        html += `</div>`;
+                    });
+                    
+                    html += `</div>`;
+                });
+                
+                listEl.innerHTML = html;
+            } catch (error) {
+                console.error('Error loading downloads:', error);
+                document.getElementById('downloadsList').innerHTML = 
+                    '<p style="color: #721c24; text-align: center;">Error loading downloads</p>';
+            }
+        }
+
+        // Load downloads on page load
+        loadDownloads();
+    </script>
+</body>
+</html>

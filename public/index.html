@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Search & Download</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #0f1014;
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .main-title {
+            font-size: 3.5rem;
+            line-height: 1.1;
+            margin: 40px 0;
+            text-align: center;
+            background: linear-gradient(to right, #fff, #9d4edd);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+
+        .search-container {
+            display: flex;
+            line-height: 28px;
+            align-items: center;
+            position: relative;
+            max-width: 700px;
+            width: 100%;
+            margin-bottom: 50px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 0.5rem;
+            transition: border-color 0.2s;
+        }
+
+        .search-container:focus-within {
+            border-color: #9d4edd;
+            box-shadow: 0 0 0 4px rgba(157, 78, 221, 0.2);
+        }
+
+        .search-input {
+            width: 100%;
+            height: 60px;
+            line-height: 28px;
+            padding: 1rem 1rem 1rem 3rem;
+            border: none;
+            border-radius: 12px;
+            outline: none;
+            background: transparent;
+            color: #ffffff;
+            transition: .3s ease;
+            font-size: 1.2rem;
+            font-family: inherit;
+        }
+
+        .search-input::placeholder {
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .search-input:focus, .search-input:hover {
+            outline: none;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 1.5rem;
+            fill: #636e72;
+            width: 24px;
+            height: 24px;
+            pointer-events: none;
+            transition: .3s ease;
+        }
+
+        .search-container:focus-within .search-icon {
+            fill: #667eea;
+        }
+
+        .search-button {
+            position: absolute;
+            right: 8px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .search-button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .results-container {
+            width: 100%;
+            max-width: 1200px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        .result-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            transition: transform 0.2s, background 0.2s;
+            animation: slideIn 0.5s ease forwards;
+            opacity: 0;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .album-cover {
+            width: 100%;
+            height: 220px;
+            border-radius: 15px;
+            object-fit: cover;
+            margin-bottom: 20px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .album-cover:hover {
+            transform: scale(1.05);
+        }
+
+        .song-title {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #ffffff;
+            margin-bottom: 10px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .artist-name {
+            font-size: 1.1rem;
+            color: #9ca3af;
+            margin-bottom: 20px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .download-button {
+            background: #9d4edd;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .download-button:hover {
+            background: #7b2cbf;
+            transform: translateY(-1px);
+        }
+
+        .download-button:disabled {
+            background: linear-gradient(45deg, #b2bec3, #636e72);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            color: white;
+            font-size: 1.5rem;
+            margin: 30px 0;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .error-message {
+            background: rgba(255, 255, 255, 0.95);
+            color: #d63031;
+            padding: 25px;
+            border-radius: 15px;
+            margin: 20px 0;
+            text-align: center;
+            font-size: 1.2rem;
+            display: none;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+
+        .error-message.active {
+            display: block;
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .no-results {
+            text-align: center;
+            color: white;
+            font-size: 1.3rem;
+            margin: 40px 0;
+            opacity: 0.8;
+        }
+
+        @media (max-width: 768px) {
+            .main-title {
+                font-size: 2.5rem;
+            }
+            
+            .search-container {
+                max-width: 90%;
+            }
+            
+            .results-container {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .result-card {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1 class="main-title">🎵 Music Search</h1>
+    
+    <div class="search-container">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="search-icon">
+            <g>
+                <path
+                    d="M21.53 20.47l-3.66-3.66C19.195 15.24 20 13.214 20 11c0-4.97-4.03-9-9-9s-9 4.03-9 9 4.03 9 9 9c2.215 0 4.24-.804 5.808-2.13l3.66 3.66c.147.146.34.22.53.22s.385-.073.53-.22c.295-.293.295-.767.002-1.06zM3.5 11c0-4.135 3.365-7.5 7.5-7.5s7.5 3.365 7.5 7.5-3.365 7.5-7.5 7.5-7.5-3.365-7.5-7.5z"
+                ></path>
+            </g>
+        </svg>
+
+        <input
+            id="searchInput"
+            class="search-input"
+            type="search"
+            placeholder="Search for songs, artists, albums..."
+            name="searchbar"
+            autocomplete="off"
+        />
+        
+        <button class="search-button" onclick="performSearch()" title="Search">
+            🔍
+        </button>
+    </div>
+
+    <div class="loading" id="loading">🎵 Searching for amazing music...</div>
+    <div class="error-message" id="errorMessage"></div>
+    
+    <div class="results-container" id="resultsContainer"></div>
+
+    <script>
+        const searchInput = document.getElementById('searchInput');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // Add search on Enter key
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+
+        // Also trigger search when user clicks search or presses enter in search field
+        searchInput.addEventListener('search', performSearch);
+
+        async function performSearch() {
+            const query = searchInput.value.trim();
+            
+            if (!query) {
+                showError('Please enter a song name, artist, or album to search!');
+                return;
+            }
+
+            hideError();
+            showLoading();
+            resultsContainer.innerHTML = '';
+
+            try {
+                const response = await fetch(`/search?q=${encodeURIComponent(query)}`);
+                const data = await response.json();
+
+                if (data.success && data.results && data.results.length > 0) {
+                    displayResults(data.results);
+                } else {
+                    showNoResults();
+                }
+            } catch (error) {
+                console.error('Search error:', error);
+                showError('Something went wrong while searching. Please try again!');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function displayResults(results) {
+            resultsContainer.innerHTML = '';
+            
+            results.forEach((song, index) => {
+                const card = createResultCard(song, index);
+                resultsContainer.appendChild(card);
+            });
+        }
+
+        function createResultCard(song, index) {
+            const card = document.createElement('div');
+            card.className = 'result-card';
+            card.style.animationDelay = `${index * 0.1}s`;
+
+            const coverUrl = song.cover || `https://picsum.photos/seed/${encodeURIComponent(song.title)}/400/400.jpg`;
+            
+            card.innerHTML = `
+                <img src="${coverUrl}" alt="${song.title}" class="album-cover" 
+                     onerror="this.src='https://picsum.photos/seed/fallback${index}/400/400.jpg'">
+                <div class="song-title" title="${song.title}">${song.title}</div>
+                <div class="artist-name" title="${song.artist}">${song.artist}</div>
+                <button class="download-button" data-url="${song.url}" data-title="${song.title}" data-artist="${song.artist}">
+                    🎵 Download
+                </button>
+            `;
+
+            // Add event listener properly to avoid escaping issues
+            const downloadBtn = card.querySelector('.download-button');
+            downloadBtn.addEventListener('click', function() {
+                const url = this.getAttribute('data-url');
+                const title = this.getAttribute('data-title');
+                const artist = this.getAttribute('data-artist');
+                downloadSong(url, title, artist);
+            });
+
+            return card;
+        }
+
+        async function downloadSong(url, title, artist) {
+            if (!url) {
+                showError('Download URL not available for this song');
+                return;
+            }
+
+            const button = event.target;
+            const originalText = button.textContent;
+            button.disabled = true;
+            button.textContent = '⏳ Preparing...';
+
+            console.log('Starting download for:', { url, title, artist });
+
+            try {
+                // First, initiate download to get a download ID
+                const response = await fetch('/lucidadw', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url })
+                });
+
+                console.log('Download response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                console.log('Download response result:', result);
+
+                if (result.success && result.downloadId) {
+                    button.textContent = '✅ Redirecting...';
+                    
+                    // Redirect to download page with download ID
+                    setTimeout(() => {
+                        window.location.href = `/download.html?id=${result.downloadId}`;
+                    }, 1000);
+                } else {
+                    throw new Error(result.error || 'Download failed');
+                }
+            } catch (error) {
+                console.error('Download error:', error);
+                showError('Failed to start download. Please try again! Error: ' + error.message);
+                button.textContent = originalText;
+                button.disabled = false;
+            }
+        }
+
+        function showNoResults() {
+            resultsContainer.innerHTML = `
+                <div class="no-results">
+                    <h2>🎵 No songs found</h2>
+                    <p>Try searching with different keywords or check your spelling.</p>
+                </div>
+            `;
+        }
+
+        function showLoading() {
+            loading.classList.add('active');
+        }
+
+        function hideLoading() {
+            loading.classList.remove('active');
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.add('active');
+        }
+
+        function hideError() {
+            errorMessage.classList.remove('active');
+        }
+
+        // Focus on search input when page loads
+        window.addEventListener('load', () => {
+            searchInput.focus();
+        });
+    </script>
+</body>
+</html>

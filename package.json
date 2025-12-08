@@ -1,0 +1,24 @@
+{
+  "name": "combined-music-app",
+  "version": "1.0.0",
+  "description": "A unified music search and download application with two-page flow",
+  "main": "bridge-server.js",
+  "scripts": {
+    "start": "node bridge-server.js",
+    "dev": "nodemon bridge-server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "cheerio": "^1.0.0-rc.12",
+    "fs-extra": "^11.1.1",
+    "axios": "^1.6.0",
+    "json5": "^2.2.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "keywords": ["music", "search", "download", "lucida", "scraping"],
+  "author": "",
+  "license": "MIT"
+}
