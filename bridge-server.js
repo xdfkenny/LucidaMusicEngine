@@ -5,7 +5,7 @@ const fs = require('fs-extra');
 const cheerio = require('cheerio');
 
 // Import the original download functionality
-const LucidaDownloader = require('./lucida-downloader');
+const LucidaDownloader = require('./services/lucida-downloader');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -39,17 +39,63 @@ app.get('/search', async (req, res) => {
         // Use the original scrape server's search endpoint logic
         const searchUrl = `https://lucida.to/search?service=tidal&country=US&query=${encodeURIComponent(query)}`;
         
-        const fetchResponse = await fetch(searchUrl, {
-            headers: {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+        let fetchResponse;
+        let retryCount = 0;
+        const maxRetries = 3;
+        
+        // Retry logic for failed requests
+        while (retryCount < maxRetries) {
+            try {
+                fetchResponse = await fetch(searchUrl, {
+                    headers: {
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+                        "Accept-Language": "en-US,en;q=0.5",
+                        "Accept-Encoding": "gzip, deflate, br",
+                        "Connection": "keep-alive",
+                        "Upgrade-Insecure-Requests": "1",
+                        "Cache-Control": "no-cache",
+                        "Pragma": "no-cache"
+                    },
+                    timeout: 15000 // 15 second timeout
+                });
+                
+                if (fetchResponse.ok) {
+                    break; // Success, exit retry loop
+                }
+                
+                retryCount++;
+                console.log(`Bridge: Search attempt ${retryCount} failed with status ${fetchResponse.status}`);
+                
+                if (retryCount < maxRetries) {
+                    // Wait before retrying (exponential backoff)
+                    await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, retryCount - 1)));
+                }
+                
+            } catch (fetchError) {
+                retryCount++;
+                console.log(`Bridge: Search attempt ${retryCount} error:`, fetchError.message);
+                
+                if (retryCount >= maxRetries) {
+                    throw fetchError;
+                }
+                
+                // Wait before retrying
+                await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, retryCount - 1)));
             }
-        });
+        }
 
-        if (!fetchResponse.ok) {
-            throw new Error(`Fetch failed: ${fetchResponse.status} ${fetchResponse.statusText}`);
+        if (!fetchResponse || !fetchResponse.ok) {
+            throw new Error(`Fetch failed after ${maxRetries} attempts: ${fetchResponse?.status} ${fetchResponse?.statusText}`);
         }
 
         const html = await fetchResponse.text();
+        
+        // Check if we got a proper HTML response
+        if (!html.includes('<html') && !html.includes('search-result')) {
+            throw new Error('Invalid HTML response from lucida.to');
+        }
+        
         const $ = cheerio.load(html);
 
         const results = [];
@@ -111,20 +157,35 @@ app.get('/search', async (req, res) => {
             results.push({ title, artist, url: tidalUrl, cover });
         });
 
+        console.log(`Bridge: Found ${results.length} results for "${query}"`);
+        
         const responseData = { success: true, query: query, results };
         res.json(responseData);
         
     } catch (error) {
         console.error('Bridge search error:', error);
+        
+        // Provide more specific error messages
+        let errorMessage = 'Failed to search for songs';
+        if (error.message.includes('timeout')) {
+            errorMessage = 'Search request timed out. Please try again.';
+        } else if (error.message.includes('500')) {
+            errorMessage = 'Search service is temporarily unavailable. Please try again later.';
+        } else if (error.message.includes('ENOTFOUND')) {
+            errorMessage = 'Unable to connect to search service. Please check your internet connection.';
+        } else {
+            errorMessage = `Search error: ${error.message}`;
+        }
+        
         res.status(500).json({ 
             success: false, 
-            error: 'Failed to search for songs' 
+            error: errorMessage 
         });
     }
 });
 
 // Bridge download functionality - use original download server logic
-app.post('/download', async (req, res) => {
+app.post('/lucidadw', async (req, res) => {
     const { url, title, artist, options } = req.body;
     
     if (!url) {
@@ -134,49 +195,73 @@ app.post('/download', async (req, res) => {
         });
     }
 
-    const downloadId = Date.now().toString();
-    
-    try {
-        // Create downloader with options (same as original download server)
-        const downloaderOptions = {
-            outputPath: downloadsDir,
-            forceDownload: options?.forceDownload || false,
-            groupSingles: options?.groupSingles || false,
-            flattenDirectories: options?.flattenDirectories || false,
-            albumYear: options?.albumYear || null,
-            skipTracks: options?.skipTracks || false,
-            skipCover: options?.skipCover || false,
-            metadata: options?.metadata !== false,
-            private: options?.private || false,
-            country: options?.country || 'auto'
-        };
-
-        const downloader = new LucidaDownloader(downloaderOptions);
+    // If options are provided, start the download immediately
+    if (options) {
+        const downloadId = Date.now().toString();
         
-        // Store download info
-        activeDownloads.set(downloadId, {
+        try {
+            // Create downloader with options (same as original download server)
+            const downloaderOptions = {
+                outputPath: downloadsDir,
+                forceDownload: options?.forceDownload || false,
+                groupSingles: options?.groupSingles || false,
+                flattenDirectories: options?.flattenDirectories || false,
+                albumYear: options?.albumYear || null,
+                skipTracks: options?.skipTracks || false,
+                skipCover: options?.skipCover || false,
+                metadata: options?.metadata !== false,
+                private: options?.private || false,
+                country: options?.country || 'auto'
+            };
+
+            const downloader = new LucidaDownloader(downloaderOptions);
+            
+            // Store download info
+            activeDownloads.set(downloadId, {
+                url,
+                title,
+                artist,
+                status: 'starting',
+                progress: 0,
+                message: 'Initializing download...',
+                startTime: Date.now()
+            });
+
+            // Start download in background (same as original download server)
+            startDownload(downloadId, downloader, url);
+            
+            res.json({ 
+                success: true, 
+                downloadId,
+                message: 'Download started',
+                redirectUrl: `/download.html?id=${downloadId}`
+            });
+            
+        } catch (error) {
+            console.error('Bridge: Error starting download:', error);
+            res.status(500).json({ error: error.message });
+        }
+    } else {
+        // If no options, just create a temp ID for the download page
+        const tempId = Date.now().toString();
+        
+        // Store basic info without starting download
+        activeDownloads.set(tempId, {
             url,
             title,
             artist,
-            status: 'starting',
+            status: 'pending',
             progress: 0,
-            message: 'Initializing download...',
+            message: 'Waiting for user configuration...',
             startTime: Date.now()
         });
-
-        // Start download in background (same as original download server)
-        startDownload(downloadId, downloader, url);
         
         res.json({ 
             success: true, 
-            downloadId,
-            message: 'Download started',
-            redirectUrl: `/download.html?id=${downloadId}`
+            downloadId: tempId,
+            message: 'Download page ready',
+            redirectUrl: `/download.html?id=${tempId}`
         });
-        
-    } catch (error) {
-        console.error('Bridge: Error starting download:', error);
-        res.status(500).json({ error: error.message });
     }
 });
 
@@ -212,6 +297,51 @@ app.get('/download-file/:downloadId', async (req, res) => {
     } catch (error) {
         console.error('Bridge: Error serving file:', error);
         res.status(500).json({ error: 'Failed to serve file' });
+    }
+});
+
+// Get downloads list endpoint
+app.get('/downloads', async (req, res) => {
+    try {
+        if (!await fs.pathExists(downloadsDir)) {
+            return res.json([]);
+        }
+
+        const artists = await fs.readdir(downloadsDir);
+        const downloadsList = [];
+
+        for (const artist of artists) {
+            const artistPath = path.join(downloadsDir, artist);
+            const stats = await fs.stat(artistPath);
+            
+            if (stats.isDirectory()) {
+                const albums = await fs.readdir(artistPath);
+                const albumList = [];
+
+                for (const album of albums) {
+                    const albumPath = path.join(artistPath, album);
+                    const albumStats = await fs.stat(albumPath);
+                    
+                    if (albumStats.isDirectory()) {
+                        const files = await fs.readdir(albumPath);
+                        albumList.push({
+                            name: album,
+                            files: files
+                        });
+                    }
+                }
+
+                downloadsList.push({
+                    name: artist,
+                    albums: albumList
+                });
+            }
+        }
+
+        res.json(downloadsList);
+    } catch (error) {
+        console.error('Error reading downloads:', error);
+        res.status(500).json({ error: 'Failed to read downloads directory' });
     }
 });
 
@@ -309,7 +439,7 @@ app.listen(PORT, () => {
     console.log(`🎵 Bridge Music App running on http://localhost:${PORT}`);
     console.log(`📁 Downloads directory: ${downloadsDir}`);
     console.log(`🔍 Search endpoint: GET /search?q=<query>`);
-    console.log(`⬇️  Download endpoint: POST /download`);
+    console.log(`⬇️  Download endpoint: POST /lucidadw`);
     console.log(`📊 Status endpoint: GET /status/:downloadId`);
     console.log(`❤️  Health check: GET /health`);
 });

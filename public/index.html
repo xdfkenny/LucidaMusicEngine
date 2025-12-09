@@ -429,7 +429,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ url })
+                    body: JSON.stringify({ url, title, artist })
                 });
 
                 console.log('Download response status:', response.status);
@@ -446,7 +446,7 @@
                     
                     // Redirect to download page with download ID
                     setTimeout(() => {
-                        window.location.href = `/download.html?id=${result.downloadId}`;
+                        window.location.href = result.redirectUrl || `/download.html?id=${result.downloadId}`;
                     }, 1000);
                 } else {
                     throw new Error(result.error || 'Download failed');
