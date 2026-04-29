@@ -1,4 +1,4 @@
-<p align="center"><img src="https://github.com/xdfkenny/music-app-lucida/blob/main/public/Astrahye%20Veylora.svg?raw=true" width="100%" /></p>
+<p align="center"><img src="public\banner\image.png" width="100%" /></p>
 
 <h1 align="center">Combined Music App (Legacy)</h1>
 
